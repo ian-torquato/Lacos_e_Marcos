@@ -22,7 +22,7 @@ class TimelinePage extends StatelessWidget {
       ),
       padding: const EdgeInsets.symmetric(vertical: 10.0),
       builder: TimelineTileBuilder.connected(
-        connectorBuilder: (_, index, __) {
+        connectorBuilder: (_, index, _) {
           final isCurrentDone = data[index].status == TimelineStatus.done ||
               data[index].status == TimelineStatus.inProgress;
           final isNextDone = index + 1 < data.length &&

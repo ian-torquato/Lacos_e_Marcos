@@ -42,7 +42,7 @@ class ProfileListPerfil extends StatelessWidget {
                 ),
               ),
             ),
-            if (trailing != null) trailing!,
+            ?trailing,
           ],
         ),
       ),

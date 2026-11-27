@@ -1,10 +1,15 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:projeto_atual/app/core/theme/app_colors.dart';
 import 'package:projeto_atual/app/core/theme/app_typography.dart';
 import 'package:projeto_atual/app/routes/routes_names.dart';
 import 'package:projeto_atual/app/widgets/profile_list_perfil.dart';
 import 'package:responsive_sizer/responsive_sizer.dart';
+import 'package:projeto_atual/app/data/providers/perfil_crianca_data.dart';
+import 'package:projeto_atual/app/modules/perfil/pages/informacoes_crianca_page.dart';
+import 'package:projeto_atual/app/modules/perfil/pages/cuidadores_page.dart';
+import 'package:projeto_atual/app/modules/perfil/pages/sobre_app_page.dart';
+import 'package:projeto_atual/app/modules/perfil/pages/configuracoes_page.dart';
 
 class Perfil extends StatefulWidget {
   const Perfil({super.key});
@@ -15,6 +20,7 @@ class Perfil extends StatefulWidget {
 
 class _PerfilState extends State<Perfil> {
   bool _notificacoesAtivas = true;
+final crianca = PerfilCriancaData.criancaAtual;
 
   @override
   Widget build(BuildContext context) {
@@ -153,7 +159,14 @@ class _PerfilState extends State<Perfil> {
                         color: Colors.black45,
                         size: 18.sp,
                       ),
-                      onTap: () {},
+                      onTap: () {
+                      Navigator.push(
+                     context,
+                      MaterialPageRoute(
+                      builder: (context) => InformacoesCriancaPage(crianca: crianca),
+                     ),
+                      );
+},
                     ),
                     const Divider(height: 1, color: Color(0xFFE2E2E2)),
                     ProfileListPerfil(
@@ -165,7 +178,16 @@ class _PerfilState extends State<Perfil> {
                         color: Colors.black45,
                         size: 18.sp,
                       ),
-                      onTap: () {},
+                      onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => CuidadoresPage(
+                                cuidadores: crianca.cuidadores,
+                              ),
+                            ),
+                          );
+                        },
                     ),
                     const Divider(height: 1, color: Color(0xFFE2E2E2)),
                     ProfileListPerfil(
@@ -196,8 +218,18 @@ class _PerfilState extends State<Perfil> {
                         color: Colors.black45,
                         size: 18.sp,
                       ),
-                      onTap: () {},
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const ConfiguracoesPage(),
+                          ),
+                        );
+                      },
                     ),
+ 
+                    
+                    //DIVIDER
                     const Divider(height: 1, color: Color(0xFFE2E2E2)),
                     ProfileListPerfil(
                       title: "Sobre o app",
@@ -208,7 +240,14 @@ class _PerfilState extends State<Perfil> {
                         color: Colors.black45,
                         size: 18.sp,
                       ),
-                      onTap: () {},
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const SobreAppPage(),
+                          ),
+                        );
+                      },
                     ),
                     const Divider(height: 1, color: Color(0xFFE2E2E2)),
                     ProfileListPerfil(
@@ -228,3 +267,4 @@ class _PerfilState extends State<Perfil> {
     );
   }
 }
+
