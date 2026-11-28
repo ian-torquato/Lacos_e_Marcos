@@ -1,0 +1,76 @@
+# Laços e Marcos — ambiente de desenvolvimento
+#
+#   docker compose up -d --build     sobe tudo
+#   docker compose logs -f api       acompanha os logs da API
+#   docker compose down              para tudo (os dados continuam salvos)
+#   docker compose down -v           para tudo E APAGA o banco (na próxima
+#                                    subida os scripts de db/init rodam de novo)
+#
+# Endereços:
+#   API + documentação (Swagger) -> http://localhost:8000/docs
+#   pgAdmin                      -> http://localhost:5050
+#   PostgreSQL                   -> localhost:5432
+
+name: lacos-e-marcos
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-lacos_e_marcos}
+      POSTGRES_USER: ${POSTGRES_USER:-app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-app}
+      TZ: America/Sao_Paulo
+      PGTZ: America/Sao_Paulo
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Rodam em ordem alfabética, só quando o banco é criado pela primeira vez
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-app} -d ${POSTGRES_DB:-lacos_e_marcos}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build: ./api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:-app}@db:5432/${POSTGRES_DB:-lacos_e_marcos}
+      JWT_SECRET: ${JWT_SECRET:-troque-este-segredo-em-producao}
+      JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-10080}
+      MEDIA_DIR: /media
+      TZ: America/Sao_Paulo
+    ports:
+      - "8000:8000"
+    volumes:
+      # Código montado: ao salvar um arquivo .py a API reinicia sozinha
+      - ./api/app:/code/app
+      - ./media:/media
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    restart: unless-stopped
+    depends_on:
+      - db
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@lacosemarcos.dev}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-admin}
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
+    ports:
+      - "5050:80"
+    volumes:
+      - pgadmin:/var/lib/pgadmin
+      - ./pgadmin/servers.json:/pgadmin4/servers.json:ro
+
+volumes:
+  pgdata:
+  pgadmin:

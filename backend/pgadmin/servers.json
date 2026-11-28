@@ -1,0 +1,13 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "Laços e Marcos (Docker)",
+      "Group": "Servers",
+      "Host": "db",
+      "Port": 5432,
+      "MaintenanceDB": "lacos_e_marcos",
+      "Username": "app",
+      "SSLMode": "prefer"
+    }
+  }
+}
