@@ -1,5 +1,8 @@
 # Backend — Laços e Marcos
 
+> Primeira vez? Comece pelo [README principal](../README.md), que tem o passo a passo completo
+> (instalação, como baixar o projeto, como ligar o app à API e problemas comuns).
+
 API em **Python (FastAPI)** sobre **PostgreSQL**, tudo rodando no **Docker**.
 
 - Rotas e o que cada uma devolve: [ROTAS.md](ROTAS.md)
@@ -7,11 +10,10 @@ API em **Python (FastAPI)** sobre **PostgreSQL**, tudo rodando no **Docker**.
 
 ## 1. O que instalar (uma vez só)
 
-Só o **Docker**:
-- **Windows:** [Docker Desktop](https://www.docker.com/products/docker-desktop/), com a opção **WSL 2** marcada. Abra o Docker Desktop e espere aparecer *Engine running*.
-- **Linux:** `sudo apt install docker.io docker-compose-v2` e `sudo usermod -aG docker $USER` (saia e entre de novo na sessão).
+Só o **Docker** (no Windows, com WSL). O passo a passo completo, inclusive a solução para o erro
+*"WSL is not installed"*, está no [README principal](../README.md#1-instalar-as-ferramentas-uma-vez-só).
 
-Teste com `docker run hello-world`. Python, PostgreSQL e pgAdmin **não** precisam ser instalados.
+Python, PostgreSQL e pgAdmin **não** precisam ser instalados: o Docker cuida disso.
 
 ## 2. Subir
 
