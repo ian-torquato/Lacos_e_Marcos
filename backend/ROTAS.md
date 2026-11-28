@@ -7,10 +7,14 @@ Todas as rotas, menos cadastro e login, exigem o cabeçalho `Authorization: Bear
 **Padrão de erros**
 - `401`: sem token, ou token inválido/expirado
 - `404`: o recurso não existe **ou** você não tem acesso a ele (a API não revela se um bebê de outra família existe)
-- `409`: conflito (ex.: e-mail já cadastrado)
-- `422`: parâmetro inválido (ex.: `status=xyz`)
+- `403`: você acompanha o bebê, mas seu nível de acesso não permite a ação (ex.: viewer tentando editar)
+- `409`: conflito (ex.: e-mail já cadastrado, marco já registrado)
+- `422`: dado inválido (ex.: `status=xyz`, data de nascimento no futuro)
 
-**Fase 1 (pronta):** leitura (GET), cadastro e login. **Fase 2:** criar, editar e excluir (veja o fim do arquivo).
+**Pronto:** todas as leituras (GET), cadastro/login e o **CRUD completo de bebês e de marcos**.
+**Falta:** escrita das demais partes (veja o fim do arquivo).
+
+Nos `PUT`, mande **só os campos que mudaram**; os outros continuam iguais.
 
 ---
 
@@ -33,6 +37,14 @@ Todas as rotas, menos cadastro e login, exigem o cabeçalho `Authorization: Bear
 | `GET /babies/{id}/caregivers` | Cuidadores: `profile_id, name, email, phone, avatar_url, relationship, access_role, is_primary, is_me, joined_at`. O responsável principal vem primeiro |
 | `GET /babies/{id}/progress` | `concluidos, em_desenvolvimento, atencao, total_marcos, percentual, esperados_ate_idade, percentual_esperados` |
 
+**CRUD de bebês**
+
+| Rota | Corpo | Retorno | Quem pode |
+|---|---|---|---|
+| `POST /babies` | `{name, birth_date, relationship, photo_url?, sex?, gestational_age_weeks?, gestational_age_days?}` | `201` + dados completos (igual ao `GET /babies/{id}`). Quem cadastra vira **admin** | qualquer usuário |
+| `PUT /babies/{id}` | qualquer um dos campos acima, menos `relationship` | `200` + dados completos atualizados | admin |
+| `DELETE /babies/{id}` | — | `204`. Apaga junto **tudo** do bebê: vínculos, convites, marcos, vacinas, medidas, memórias, agenda e notificações. Catálogos e perfis não mudam | admin |
+
 `age.text` já vem pronto ("7 meses e 12 dias"). `corrected_*` só vem preenchido para prematuros (< 37 semanas).
 
 ## Marcos
@@ -42,6 +54,15 @@ Todas as rotas, menos cadastro e login, exigem o cabeçalho `Authorization: Bear
 | `GET /milestones?category=` | Catálogo: `id, title, category, expected_month_min, expected_month_max` |
 | `GET /babies/{id}/milestones?category=&status=` | **Timeline**: catálogo + situação do bebê: `status` (`concluido`, `em_desenvolvimento`, `atencao` ou `pendente`), `age_window` (`passado`, `atual` ou `futuro`), `record_id, achieved_on, notes, registered_by, registered_by_name, registered_at` |
 | `GET /babies/{id}/milestones/alerts` | Marcos possivelmente atrasados: `milestone_id, title, expected_month_min, expected_month_max, baby_age_months` |
+
+**CRUD de marcos do bebê.** O `{milestone_id}` é o id do marco no **catálogo**: cada bebê tem no máximo um registro por marco.
+
+| Rota | Corpo | Retorno | Quem pode |
+|---|---|---|---|
+| `GET /babies/{id}/milestones/{milestone_id}` | — | Um item da timeline (`pendente` se não registrado) | todos que acompanham |
+| `POST /babies/{id}/milestones` | `{milestone_id, status, achieved_on?, notes?}` | `201` + o item. `concluido` sem data usa hoje. `409` se já registrado | admin, editor |
+| `PUT /babies/{id}/milestones/{milestone_id}` | `{status?, achieved_on?, notes?}` | `200` + o item. Sair de `concluido` limpa a data | admin, editor |
+| `DELETE /babies/{id}/milestones/{milestone_id}?force=` | — | `204`, e o marco volta a `pendente`. `409` se houver fotos ligadas ao registro (use `force=true` para apagar junto). Memórias ligadas ao marco **não** são apagadas | admin, editor |
 
 Conversão sugerida para o `TimelineStatus` do app: `concluido` → `done`, `em_desenvolvimento` → `inProgress`, `pendente` → `todo`, `atencao` → (criar um estado de alerta).
 
@@ -89,16 +110,12 @@ Image.network('$baseUrl${media.url}', headers: {'Authorization': 'Bearer $token'
 
 ---
 
-## Fase 2: escrita (ainda não implementada)
+## O que falta: escrita das outras partes
 
 | Operação | Rota planejada | Quem pode |
 |---|---|---|
-| Cadastrar criança | `POST /babies` (usa `create_baby`: quem cria vira admin) | qualquer usuário |
-| Editar criança | `PUT /babies/{id}` | admin |
-| Excluir criança | `DELETE /babies/{id}` (o banco apaga em cascata marcos, memórias, vacinas...) | admin |
 | Convidar / entrar por código | `POST /babies/{id}/invites` · `POST /invites/accept` | admin · qualquer usuário |
 | Alterar nível de um cuidador / remover | `PUT` / `DELETE /babies/{id}/caregivers/{profile_id}` | admin (ou a própria pessoa, para sair) |
-| Registrar / editar / apagar marco | `PUT` / `DELETE /babies/{id}/milestones/{milestone_id}` | admin, editor |
 | Registrar / apagar vacina | `PUT` / `DELETE /babies/{id}/vaccines/{vaccine_id}` | admin, editor |
 | Medidas | `POST /babies/{id}/growth` · `PUT` / `DELETE /babies/{id}/growth/{measurement_id}` | admin, editor |
 | Memória (com upload) | `POST /babies/{id}/memories` · `PUT` / `DELETE /memories/{id}` | criar: admin, editor · editar: autor · apagar: autor ou admin |

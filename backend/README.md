@@ -106,5 +106,7 @@ conexão "como o usuário logado".
 - `03_crescimento.sql` foi **recriado a partir do rascunho** do banco. Os CHECKs, as regras de RLS e as views são palpites. Substituir pelo backup real (*Plain / Only schema*) quando houver.
 - Os escores-z de crescimento ainda não são calculados (vêm `null`).
 - Os alertas de marco usam a idade cronológica, mesmo para prematuros.
-- O upload de fotos e vídeos entra na fase 2. Por enquanto só existem as imagens de exemplo em `media/`; o vídeo de exemplo não tem arquivo, então a rota devolve 404 para ele.
+- O CRUD está pronto só para bebês e marcos; o restante da escrita está listado no fim do `ROTAS.md`.
+- Ao excluir um bebê, os arquivos de foto/vídeo dele em `media/` continuam no disco (só os registros saem do banco).
+- O upload de fotos e vídeos entra junto com o CRUD de memórias. Por enquanto só existem as imagens de exemplo em `media/`; o vídeo de exemplo não tem arquivo, então a rota devolve 404 para ele.
 - Antes de qualquer uso real: trocar `JWT_SECRET` e as senhas do `.env`, e criar um usuário do banco sem superusuário para a API.

@@ -71,6 +71,7 @@ def baby_milestones(
     baby: dict,
     category: str | None = None,
     status: str | None = None,
+    milestone_id: int | None = None,
 ) -> list[dict]:
     rows = conn.execute(
         """
@@ -83,9 +84,10 @@ def baby_milestones(
         left join profiles p on p.id = bm.registered_by
         where (%(category)s::text is null or m.category = %(category)s)
           and (%(status)s::text is null or coalesce(bm.status, 'pendente') = %(status)s)
+          and (%(mid)s::int is null or m.id = %(mid)s)
         order by m.expected_month_min, m.expected_month_max, m.id
         """,
-        {"baby": baby["id"], "category": category, "status": status},
+        {"baby": baby["id"], "category": category, "status": status, "mid": milestone_id},
     ).fetchall()
     age = utils.age_months(baby["birth_date"])
     for r in rows:

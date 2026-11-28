@@ -66,3 +66,28 @@ class Progress(BaseModel):
     percentual: float = Field(description="concluidos / total_marcos * 100")
     esperados_ate_idade: int = Field(description="Marcos cuja faixa já começou na idade atual")
     percentual_esperados: float = Field(description="concluidos / esperados_ate_idade * 100 (alternativa ao percentual)")
+
+
+# ------------------------------------------------------------------ escrita
+# Baseados nos schemas BabyCreate / BabyUpdate feitos pela equipe de banco,
+# com os campos que a função create_baby e o rascunho do banco exigem.
+
+class BabyCreate(BaseModel):
+    """Cadastrar uma criança. Quem cadastra vira admin (responsável principal)."""
+    name: str = Field(min_length=1, max_length=120, examples=["Marcos Vinicius"])
+    birth_date: date = Field(examples=["2026-04-15"])
+    photo_url: str | None = None
+    relationship: Relationship = Field(description="Seu vínculo com a criança", examples=["mae"])
+    sex: str | None = Field(default=None, examples=["masculino"])
+    gestational_age_weeks: int | None = Field(default=None, ge=20, le=45, description="Semanas de gestação ao nascer")
+    gestational_age_days: int | None = Field(default=None, ge=0, le=6)
+
+
+class BabyUpdate(BaseModel):
+    """Editar dados da criança. Mande só os campos que mudaram."""
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    birth_date: date | None = None
+    photo_url: str | None = None
+    sex: str | None = None
+    gestational_age_weeks: int | None = Field(default=None, ge=20, le=45)
+    gestational_age_days: int | None = Field(default=None, ge=0, le=6)

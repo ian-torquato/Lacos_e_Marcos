@@ -1,16 +1,26 @@
-"""Bebês: lista, dados, cuidadores, progresso e home."""
+"""Bebês: CRUD, cuidadores, progresso e home."""
+from datetime import date
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException, Response, status
 
 from app import queries
-from app.core.deps import Db, get_baby_or_404
-from app.schemas.babies import BabyDetail, BabySummary, Caregiver, Progress
+from app.core.deps import Db, get_baby_or_404, require_role
+from app.schemas.babies import BabyCreate, BabyDetail, BabySummary, BabyUpdate, Caregiver, Progress
 from app.schemas.misc import Home
 
 router = APIRouter(prefix="/babies", tags=["Bebês"])
 
 NOT_FOUND = {404: {"description": "Bebê não existe ou você não acompanha este bebê"}}
+ADMIN_ONLY = {**NOT_FOUND, 403: {"description": "Só o admin do bebê pode fazer isso"}}
+
+# Colunas que podem ser alteradas pelo PUT (evita montar SQL com nomes vindos do usuário)
+EDITABLE = ("name", "birth_date", "photo_url", "sex", "gestational_age_weeks", "gestational_age_days")
+
+
+def _check_birth_date(d: date | None) -> None:
+    if d is not None and d > date.today():
+        raise HTTPException(422, "Data de nascimento não pode estar no futuro")
 
 
 @router.get(
@@ -114,3 +124,71 @@ def list_caregivers(baby_id: UUID, conn: Db):
 def get_progress(baby_id: UUID, conn: Db):
     get_baby_or_404(conn, baby_id)
     return queries.progress(conn, baby_id)
+
+
+# ===================================================================== escrita
+
+@router.post(
+    "",
+    response_model=BabyDetail,
+    status_code=status.HTTP_201_CREATED,
+    summary="Cadastrar uma criança",
+    description="Cria o bebê e vincula o usuário logado como **admin** (responsável principal), "
+    "com o vínculo informado em `relationship`. Retorna os dados completos, iguais ao GET.",
+)
+def create_baby(body: BabyCreate, conn: Db):
+    _check_birth_date(body.birth_date)
+    baby_id = conn.execute(
+        "select create_baby(%s, %s, %s) as id",
+        [body.name.strip(), body.birth_date, body.relationship],
+    ).fetchone()["id"]
+    conn.execute(
+        """
+        update babies set photo_url = %s, sex = %s, gestational_age_weeks = %s, gestational_age_days = %s
+        where id = %s
+        """,
+        [body.photo_url, body.sex, body.gestational_age_weeks, body.gestational_age_days, baby_id],
+    )
+    return queries.baby_detail(get_baby_or_404(conn, baby_id))
+
+
+@router.put(
+    "/{baby_id}",
+    response_model=BabyDetail,
+    responses=ADMIN_ONLY,
+    summary="Editar dados da criança",
+    description="Atualiza só os campos enviados (os outros continuam iguais). "
+    "Para apagar a foto ou a idade gestacional, envie o campo com `null`. Só **admin**.",
+)
+def update_baby(baby_id: UUID, body: BabyUpdate, conn: Db):
+    baby = get_baby_or_404(conn, baby_id)
+    require_role(baby, "admin")
+    changes = body.model_dump(exclude_unset=True)
+    for required in ("name", "birth_date"):
+        if required in changes and changes[required] is None:
+            raise HTTPException(422, f"O campo '{required}' não pode ficar vazio")
+    _check_birth_date(changes.get("birth_date"))
+    if "name" in changes:
+        changes["name"] = changes["name"].strip()
+    fields = [f for f in EDITABLE if f in changes]
+    if fields:
+        sets = ", ".join(f"{f} = %({f})s" for f in fields)
+        conn.execute(f"update babies set {sets} where id = %(id)s", {**changes, "id": baby_id})
+    return queries.baby_detail(get_baby_or_404(conn, baby_id))
+
+
+@router.delete(
+    "/{baby_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=ADMIN_ONLY,
+    summary="Excluir uma criança",
+    description="Exclui o bebê **e tudo que pertence a ele**: vínculos com cuidadores, convites, "
+    "marcos registrados, vacinas, medidas, memórias (com mídias, curtidas e comentários), agenda "
+    "e notificações. Os catálogos e os perfis dos cuidadores não são afetados. "
+    "Não tem volta: o app deve pedir confirmação antes. Só **admin**.",
+)
+def delete_baby(baby_id: UUID, conn: Db):
+    baby = get_baby_or_404(conn, baby_id)
+    require_role(baby, "admin")
+    conn.execute("delete from babies where id = %s", [baby_id])
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

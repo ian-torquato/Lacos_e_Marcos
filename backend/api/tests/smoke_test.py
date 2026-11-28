@@ -1,4 +1,7 @@
-"""Teste rápido de todas as rotas GET usando os dados de exemplo (05_exemplos.sql).
+"""Teste rápido de todas as rotas usando os dados de exemplo (05_exemplos.sql).
+
+As rotas de escrita criam e apagam os próprios dados, então o teste pode
+ser rodado várias vezes sem bagunçar o banco.
 
 Com a API no ar (docker compose up), rode:
     python tests/smoke_test.py               # usa http://localhost:8000
@@ -155,6 +158,64 @@ st, _ = call("POST", "/auth/register", body={"name": "Pessoa Nova", "email": ema
 check("e-mail repetido -> 409", st == 409)
 st, lst = call("GET", "/babies", r["access_token"])
 check("usuário novo sem bebês", st == 200 and lst == [])
+
+print("CRUD de bebês")
+novo = r["access_token"]
+st, nb = call("POST", "/babies", novo, {"name": "Bebê Teste", "birth_date": "2026-05-01",
+                                         "relationship": "pai", "gestational_age_weeks": 35})
+check("cadastrar criança", st == 201 and nb["my_access_role"] == "admin" and nb["is_premature"])
+bid = nb["id"]
+st, _ = call("POST", "/babies", novo, {"name": "Futuro", "birth_date": "2099-01-01", "relationship": "pai"})
+check("nascimento no futuro -> 422", st == 422)
+st, _ = call("POST", "/babies", novo, {"name": "X", "birth_date": "2026-01-01", "relationship": "primo"})
+check("vínculo inválido -> 422", st == 422)
+st, ub = call("PUT", f"/babies/{bid}", novo, {"name": "Bebê Editado", "sex": "feminino"})
+check("editar criança", st == 200 and ub["name"] == "Bebê Editado" and ub["birth_date"] == "2026-05-01"
+      and ub["gestational_age_weeks"] == 35)
+st, _ = call("PUT", f"/babies/{bid}", novo, {"name": None})
+check("nome vazio -> 422", st == 422)
+st, _ = call("PUT", f"/babies/{MARCOS}", joao, {"name": "Hack"})
+check("editor não edita criança -> 403", st == 403)
+st, _ = call("PUT", f"/babies/{MARCOS}", carla, {"name": "Hack"})
+check("outra família não edita -> 404", st == 404)
+st, _ = call("DELETE", f"/babies/{MARCOS}", lucia)
+check("viewer não exclui -> 403", st == 403)
+st, lst = call("GET", "/babies", novo)
+check("lista do novo usuário tem a criança", st == 200 and [b["id"] for b in lst] == [bid])
+
+print("CRUD de marcos")
+st, m = call("GET", f"/babies/{MARCOS}/milestones/20", maria)
+check("consultar um marco (pendente)", st == 200 and m["status"] == "pendente")
+st, m = call("POST", f"/babies/{MARCOS}/milestones", joao, {"milestone_id": 20, "status": "concluido"})
+check("editor registra marco", st == 201 and m["status"] == "concluido" and m["achieved_on"]
+      and m["registered_by_name"] == "João Souza")
+st, _ = call("POST", f"/babies/{MARCOS}/milestones", joao, {"milestone_id": 20, "status": "concluido"})
+check("registrar de novo -> 409", st == 409)
+st, _ = call("POST", f"/babies/{MARCOS}/milestones", joao, {"milestone_id": 999, "status": "concluido"})
+check("marco fora do catálogo -> 404", st == 404)
+st, _ = call("POST", f"/babies/{MARCOS}/milestones", lucia, {"milestone_id": 21, "status": "concluido"})
+check("viewer não registra -> 403", st == 403)
+st, _ = call("POST", f"/babies/{MARCOS}/milestones", maria,
+             {"milestone_id": 21, "status": "concluido", "achieved_on": "2000-01-01"})
+check("data antes do nascimento -> 422", st == 422)
+st, m = call("PUT", f"/babies/{MARCOS}/milestones/20", maria, {"status": "atencao", "notes": "Ainda precisa de apoio"})
+check("editar registro", st == 200 and m["status"] == "atencao" and m["achieved_on"] is None
+      and m["notes"] == "Ainda precisa de apoio")
+st, _ = call("PUT", f"/babies/{MARCOS}/milestones/21", maria, {"status": "concluido"})
+check("editar marco sem registro -> 404", st == 404)
+st, pr = call("GET", f"/babies/{MARCOS}/progress", maria)
+check("progresso reflete o registro", st == 200 and pr["atencao"] == 2)
+st, _ = call("DELETE", f"/babies/{MARCOS}/milestones/20", lucia)
+check("viewer não apaga -> 403", st == 403)
+st, _ = call("DELETE", f"/babies/{MARCOS}/milestones/20", maria)
+st2, m = call("GET", f"/babies/{MARCOS}/milestones/20", maria)
+check("apagar registro volta a pendente", st == 204 and st2 == 200 and m["status"] == "pendente")
+
+print("Exclusão de criança (com dados ligados)")
+st, _ = call("POST", f"/babies/{bid}/milestones", novo, {"milestone_id": 1, "status": "concluido"})
+st2, _ = call("DELETE", f"/babies/{bid}", novo)
+st3, _ = call("GET", f"/babies/{bid}", novo)
+check("excluir criança com marcos", st == 201 and st2 == 204 and st3 == 404)
 
 print()
 print("TUDO OK" if falhas == 0 else f"{falhas} FALHA(S)")

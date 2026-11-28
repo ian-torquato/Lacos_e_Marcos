@@ -56,3 +56,13 @@ def get_baby_or_404(conn: Connection, baby_id: UUID) -> dict:
     if row is None:
         raise HTTPException(status_code=404, detail="Bebê não encontrado")
     return row
+
+
+def require_role(baby: dict, *roles: str) -> None:
+    """403 se o meu nível de acesso ao bebê não estiver entre `roles`."""
+    if baby["my_access_role"] not in roles:
+        quem = " ou ".join(roles)
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Só {quem} pode fazer isso com este bebê",
+        )

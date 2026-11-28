@@ -1,6 +1,8 @@
 from datetime import date, datetime
 from uuid import UUID
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 from app.schemas.common import AgeWindow, MilestoneCategory, MilestoneStatus
@@ -35,3 +37,24 @@ class MilestoneAlert(BaseModel):
     expected_month_min: int
     expected_month_max: int
     baby_age_months: int
+
+
+# ------------------------------------------------------------------ escrita
+# Baseados nos schemas BabyMilestoneCreate / BabyMilestoneUpdate da equipe de banco.
+
+RecordStatus = Literal["concluido", "em_desenvolvimento", "atencao"]
+
+
+class BabyMilestoneCreate(BaseModel):
+    """Registrar um marco para o bebê (tela "Registrar marco")."""
+    milestone_id: int = Field(description="id do marco no catálogo (GET /milestones)", examples=[20])
+    status: RecordStatus = Field(examples=["concluido"])
+    achieved_on: date | None = Field(default=None, description="Se vazio e status = concluido, usa a data de hoje")
+    notes: str | None = Field(default=None, max_length=1000)
+
+
+class BabyMilestoneUpdate(BaseModel):
+    """Editar o registro. Mande só os campos que mudaram."""
+    status: RecordStatus | None = None
+    achieved_on: date | None = None
+    notes: str | None = Field(default=None, max_length=1000)

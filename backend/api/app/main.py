@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
 from app.core.db import pool
+from app.core.errors import register_error_handlers
 from app.routers import agenda, auth, babies, content, health, memories, milestones
 
 API_PREFIX = "/api/v1"
@@ -41,8 +42,15 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+register_error_handlers(app)
+
 for r in (auth, babies, milestones, health, memories, agenda, content):
     app.include_router(r.router, prefix=API_PREFIX)
+
+
+@app.get("/", tags=["Sistema"], summary="Mensagem de boas-vindas")
+def inicio():
+    return {"mensagem": "API Laços e Marcos funcionando!", "docs": "/docs"}
 
 
 @app.get("/health", tags=["Sistema"], summary="API está no ar?")
