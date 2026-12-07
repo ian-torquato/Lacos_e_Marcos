@@ -2,29 +2,71 @@
 import 'package:google_fonts/google_fonts.dart';
 import 'package:projeto_atual/app/core/theme/app_colors.dart';
 import 'package:projeto_atual/app/core/theme/app_typography.dart';
+import 'package:projeto_atual/app/data/models/perfil_crianca_model.dart';
+import 'package:projeto_atual/app/data/providers/perfil_crianca_data.dart';
+import 'package:projeto_atual/app/data/services/babies_api_service.dart';
+import 'package:projeto_atual/app/modules/perfil/pages/configuracoes_page.dart';
+import 'package:projeto_atual/app/modules/perfil/pages/cuidadores_page.dart';
+import 'package:projeto_atual/app/modules/perfil/pages/informacoes_crianca_page.dart';
+import 'package:projeto_atual/app/modules/perfil/pages/sobre_app_page.dart';
 import 'package:projeto_atual/app/routes/routes_names.dart';
 import 'package:projeto_atual/app/widgets/profile_list_perfil.dart';
 import 'package:responsive_sizer/responsive_sizer.dart';
-import 'package:projeto_atual/app/data/providers/perfil_crianca_data.dart';
-import 'package:projeto_atual/app/modules/perfil/pages/informacoes_crianca_page.dart';
-import 'package:projeto_atual/app/modules/perfil/pages/cuidadores_page.dart';
-import 'package:projeto_atual/app/modules/perfil/pages/sobre_app_page.dart';
-import 'package:projeto_atual/app/modules/perfil/pages/configuracoes_page.dart';
 
 class Perfil extends StatefulWidget {
-  const Perfil({super.key});
+  final String? babyId;
+
+  const Perfil({super.key, this.babyId});
 
   @override
   State<Perfil> createState() => _PerfilState();
 }
 
 class _PerfilState extends State<Perfil> {
+  final BabiesApiService _apiService = BabiesApiService();
   bool _notificacoesAtivas = true;
-final crianca = PerfilCriancaData.criancaAtual;
+  late PerfilCriancaModel _criancaAtual;
+
+  @override
+  void initState() {
+    super.initState();
+    _criancaAtual = PerfilCriancaData.criancaAtual;
+    _carregarCriancaDaApi();
+  }
+
+  Future<void> _carregarCriancaDaApi() async {
+    try {
+      Map<String, dynamic>? jsonBebe;
+
+      if (widget.babyId != null && widget.babyId!.isNotEmpty) {
+        final resposta = await _apiService.buscarBebePorId(widget.babyId!);
+        if (resposta is Map<String, dynamic>) {
+          jsonBebe = resposta;
+        }
+      } else {
+        final lista = await _apiService.listarBebes();
+        if (lista is List && lista.isNotEmpty && lista.first is Map) {
+          jsonBebe = Map<String, dynamic>.from(lista.first as Map);
+        }
+      }
+
+      if (!mounted || jsonBebe == null) return;
+
+      setState(() {
+        _criancaAtual = PerfilCriancaModel.fromApiJson(
+          jsonBebe!,
+          fallback: _criancaAtual,
+        );
+      });
+    } catch (_) {
+      // Mantém os dados locais intactos se a API falhar ou estiver offline.
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    
+    final crianca = _criancaAtual;
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -75,7 +117,10 @@ final crianca = PerfilCriancaData.criancaAtual;
                       width: 35.w,
                       height: 35.w,
                       decoration: BoxDecoration(
-                        border: Border.all(width: 0.8.w, color: AppColors.background),
+                        border: Border.all(
+                          width: 0.8.w,
+                          color: AppColors.background,
+                        ),
                         shape: BoxShape.circle,
                         image: const DecorationImage(
                           image: AssetImage("images/avatar.jpg"),
@@ -91,7 +136,10 @@ final crianca = PerfilCriancaData.criancaAtual;
                         width: 8.w,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          border: Border.all(width: 0.3.w, color: Colors.black54),
+                          border: Border.all(
+                            width: 0.3.w,
+                            color: Colors.black54,
+                          ),
                           color: Colors.white,
                         ),
                         child: Icon(
@@ -111,7 +159,7 @@ final crianca = PerfilCriancaData.criancaAtual;
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text(
-                    "Marcos",
+                    crianca.nomeCompleto,
                     style: AppTypography.titleLarge.copyWith(
                       color: AppColors.textPrimary,
                       fontSize: 19.sp,
@@ -119,7 +167,7 @@ final crianca = PerfilCriancaData.criancaAtual;
                   ),
                   SizedBox(height: 0.5.h),
                   Text(
-                    "6 meses e 12 dias",
+                    crianca.idadeTexto,
                     style: AppTypography.bodyMedium.copyWith(
                       color: AppColors.textSecondary,
                       fontWeight: FontWeight.w500,
@@ -128,7 +176,7 @@ final crianca = PerfilCriancaData.criancaAtual;
                   ),
                   SizedBox(height: 0.3.h),
                   Text(
-                    "Nascido em 10/10/2023",
+                    "Nascido em ${crianca.dataNascimento}",
                     style: AppTypography.bodySmall.copyWith(
                       color: AppColors.textSecondary,
                       fontSize: 13.sp,
@@ -160,13 +208,16 @@ final crianca = PerfilCriancaData.criancaAtual;
                         size: 18.sp,
                       ),
                       onTap: () {
-                      Navigator.push(
-                     context,
-                      MaterialPageRoute(
-                      builder: (context) => InformacoesCriancaPage(crianca: crianca),
-                     ),
-                      );
-},
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => InformacoesCriancaPage(
+                              crianca: crianca,
+                              babyId: widget.babyId,
+                            ),
+                          ),
+                        );
+                      },
                     ),
                     const Divider(height: 1, color: Color(0xFFE2E2E2)),
                     ProfileListPerfil(
@@ -179,15 +230,15 @@ final crianca = PerfilCriancaData.criancaAtual;
                         size: 18.sp,
                       ),
                       onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => CuidadoresPage(
-                                cuidadores: crianca.cuidadores,
-                              ),
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => CuidadoresPage(
+                              cuidadores: crianca.cuidadores,
                             ),
-                          );
-                        },
+                          ),
+                        );
+                      },
                     ),
                     const Divider(height: 1, color: Color(0xFFE2E2E2)),
                     ProfileListPerfil(
@@ -227,9 +278,6 @@ final crianca = PerfilCriancaData.criancaAtual;
                         );
                       },
                     ),
- 
-                    
-                    //DIVIDER
                     const Divider(height: 1, color: Color(0xFFE2E2E2)),
                     ProfileListPerfil(
                       title: "Sobre o app",
@@ -267,4 +315,3 @@ final crianca = PerfilCriancaData.criancaAtual;
     );
   }
 }
-

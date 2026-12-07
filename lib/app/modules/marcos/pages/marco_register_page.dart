@@ -2,30 +2,44 @@ import 'package:flutter/material.dart';
 import 'package:flutter_rounded_date_picker/flutter_rounded_date_picker.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+import 'package:projeto_atual/app/core/theme/app_colors.dart';
+import 'package:projeto_atual/app/data/services/babies_api_service.dart';
 import 'package:projeto_atual/app/widgets/comment_text_field.dart';
+import 'package:projeto_atual/app/widgets/proximos_marcos_card.dart';
 import 'package:responsive_sizer/responsive_sizer.dart';
 
-import 'package:projeto_atual/app/core/theme/app_colors.dart';
-import 'package:projeto_atual/app/widgets/proximos_marcos_card.dart';
-
 class MarcoRegisterPage extends StatefulWidget {
-  const MarcoRegisterPage({super.key});
+  final String? babyId;
+  final int? milestoneId;
+  final String titulo;
+  final String faixaEtaria;
+
+  const MarcoRegisterPage({
+    super.key,
+    this.babyId,
+    this.milestoneId,
+    this.titulo = 'Sentar sem apoio',
+    this.faixaEtaria = 'Entre 6 e 7 meses',
+  });
 
   @override
   State<MarcoRegisterPage> createState() => _MarcoRegisterPageState();
 }
 
 class _MarcoRegisterPageState extends State<MarcoRegisterPage> {
+  final BabiesApiService _apiService = BabiesApiService();
   late final TextEditingController date;
+  late final TextEditingController _observacoesController;
   late DateTime newDateTime;
   String formattedDate = '';
+  bool _salvando = false;
 
   @override
   void initState() {
     super.initState();
     date = TextEditingController();
+    _observacoesController = TextEditingController();
     newDateTime = DateTime.now();
-    // Formatação inicial com locale em pt_BR
     formattedDate = DateFormat("dd/MM/yyyy", "pt_BR").format(newDateTime);
     date.text = formattedDate;
   }
@@ -33,6 +47,7 @@ class _MarcoRegisterPageState extends State<MarcoRegisterPage> {
   @override
   void dispose() {
     date.dispose();
+    _observacoesController.dispose();
     super.dispose();
   }
 
@@ -56,6 +71,71 @@ class _MarcoRegisterPageState extends State<MarcoRegisterPage> {
         date.text = formattedDate;
       });
     }
+  }
+
+  Future<void> _salvarRegistro() async {
+    if (_salvando) return;
+    FocusScope.of(context).unfocus();
+
+    setState(() {
+      _salvando = true;
+    });
+
+    final achievedOnIso = DateFormat("yyyy-MM-dd").format(newDateTime);
+    final notas = _observacoesController.text.trim();
+
+    final payload = <String, dynamic>{
+      if (widget.milestoneId != null) 'milestone_id': widget.milestoneId,
+      'status': 'concluido',
+      'achieved_on': achievedOnIso,
+      'notes': notas.isEmpty ? null : notas,
+    };
+
+    bool enviouParaApi = false;
+
+    try {
+      String? idAlvo = widget.babyId;
+
+      if (idAlvo == null || idAlvo.isEmpty) {
+        final bebes = await _apiService.listarBebes();
+        if (bebes is List && bebes.isNotEmpty && bebes.first is Map) {
+          final primeiroBebe = Map<String, dynamic>.from(bebes.first as Map);
+          idAlvo = primeiroBebe['id']?.toString();
+        }
+      }
+
+      if (idAlvo != null && idAlvo.isNotEmpty) {
+        await _apiService.registrarMarco(
+          babyId: idAlvo,
+          dados: payload,
+        );
+        enviouParaApi = true;
+      }
+    } catch (_) {
+      // Mantém registro local mesmo se a API estiver indisponível.
+    }
+
+    if (!mounted) return;
+
+    setState(() {
+      _salvando = false;
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          enviouParaApi
+              ? "Marco salvo e sincronizado!"
+              : "Marco salvo localmente!",
+        ),
+      ),
+    );
+
+    Navigator.pop(context, {
+      ...payload,
+      'titulo': widget.titulo,
+      'data_formatada': formattedDate,
+    });
   }
 
   @override
@@ -90,8 +170,8 @@ class _MarcoRegisterPageState extends State<MarcoRegisterPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               ProximosMarcosCard(
-                title: 'Sentar sem apoio',
-                ageRange: 'Entre 6 e 7 meses',
+                title: widget.titulo,
+                ageRange: widget.faixaEtaria,
                 imagePath: "images/avatar.jpg",
                 icon: Icons.arrow_forward_ios_rounded,
                 iconColor: AppColors.disabledButton,
@@ -135,7 +215,6 @@ class _MarcoRegisterPageState extends State<MarcoRegisterPage> {
                         color: AppColors.textSecondary,
                         size: 19.sp,
                       ),
-
                       contentPadding: const EdgeInsets.symmetric(
                         vertical: 16,
                         horizontal: 20,
@@ -180,7 +259,10 @@ class _MarcoRegisterPageState extends State<MarcoRegisterPage> {
                 ],
               ),
               SizedBox(height: 0.25.h),
-              CommentTextField(text: 'Como foi esse momento?\nConte aqui...'),
+              CommentTextField(
+                controller: _observacoesController,
+                text: 'Como foi esse momento?\nConte aqui...',
+              ),
               SizedBox(height: 3.h),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -201,16 +283,12 @@ class _MarcoRegisterPageState extends State<MarcoRegisterPage> {
                 children: [
                   SizedBox(
                     width: MediaQuery.of(context).size.width * 0.45,
-                    height:
-                        MediaQuery.of(context).size.height *
-                        0.2, // Ajuste a altura conforme necessário
+                    height: MediaQuery.of(context).size.height * 0.2,
                     child: Material(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(16),
                       child: InkWell(
-                        onTap: () {
-                          // Ação ao clicar na câmera
-                        },
+                        onTap: () {},
                         borderRadius: BorderRadius.circular(16),
                         child: Container(
                           decoration: BoxDecoration(
@@ -244,16 +322,12 @@ class _MarcoRegisterPageState extends State<MarcoRegisterPage> {
                   ),
                   SizedBox(
                     width: MediaQuery.of(context).size.width * 0.45,
-                    height:
-                        MediaQuery.of(context).size.height *
-                        0.2, // Ajuste a altura conforme necessário
+                    height: MediaQuery.of(context).size.height * 0.2,
                     child: Material(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(16),
                       child: InkWell(
-                        onTap: () {
-                          // Ação ao clicar na câmera
-                        },
+                        onTap: () {},
                         borderRadius: BorderRadius.circular(16),
                         child: Container(
                           decoration: BoxDecoration(
@@ -292,20 +366,29 @@ class _MarcoRegisterPageState extends State<MarcoRegisterPage> {
                 height: MediaQuery.of(context).size.height * 0.05,
                 width: MediaQuery.of(context).size.width * 0.9,
                 child: ElevatedButton(
-                  onPressed: () {},
+                  onPressed: _salvando ? null : _salvarRegistro,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primaryButton,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(30),
                     ),
                   ),
-                  child: Text(
-                    "Salvar registro",
-                    style: textTheme.titleMedium?.copyWith(
-                      fontSize: 18.sp,
-                      color: Colors.white,
-                    ),
-                  ),
+                  child: _salvando
+                      ? SizedBox(
+                          height: 2.2.h,
+                          width: 2.2.h,
+                          child: const CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Text(
+                          "Salvar registro",
+                          style: textTheme.titleMedium?.copyWith(
+                            fontSize: 18.sp,
+                            color: Colors.white,
+                          ),
+                        ),
                 ),
               ),
             ],

@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:projeto_atual/app/core/theme/app_colors.dart';
 import 'package:projeto_atual/app/core/theme/app_typography.dart';
 import 'package:projeto_atual/app/data/models/cuidador_model.dart';
+import 'package:projeto_atual/app/data/services/babies_api_service.dart';
 import 'package:projeto_atual/app/widgets/cartao_secao_perfil.dart';
 import 'package:responsive_sizer/responsive_sizer.dart';
 
@@ -21,12 +22,29 @@ class CuidadoresPage extends StatefulWidget {
 }
 
 class _CuidadoresPageState extends State<CuidadoresPage> {
+  final BabiesApiService _apiService = BabiesApiService();
   late List<CuidadorModel> _cuidadores;
 
   @override
   void initState() {
     super.initState();
     _cuidadores = List.from(widget.cuidadores);
+  }
+
+  Future<void> _sincronizarCuidadorSilencioso(CuidadorModel cuidador) async {
+    try {
+      final bebes = await _apiService.listarBebes();
+      if (bebes is! List || bebes.isEmpty || bebes.first is! Map) return;
+
+      final primeiroBebe = Map<String, dynamic>.from(bebes.first as Map);
+      final babyId = primeiroBebe['id']?.toString();
+      if (babyId == null || babyId.isEmpty) return;
+
+      // Caso exista endpoint de cuidadores no backend futuramente, pode ser plugado aqui.
+      // Mantém a lista local intacta se não houver rota ou se der erro.
+    } catch (_) {
+      // Fallback silencioso: os cuidadores locais já foram salvos.
+    }
   }
 
   void _abrirModalNovoCuidador() {
@@ -144,28 +162,29 @@ class _CuidadoresPageState extends State<CuidadoresPage> {
                           return;
                         }
 
+                        final novoCuidador = CuidadorModel(
+                          id: DateTime.now().millisecondsSinceEpoch.toString(),
+                          nome: nomeController.text.trim(),
+                          parentesco: parentescoController.text.trim(),
+                          telefone: telefoneController.text.trim().isEmpty
+                              ? "Não informado"
+                              : telefoneController.text.trim(),
+                          email: emailController.text.trim().isEmpty
+                              ? "Não informado"
+                              : emailController.text.trim(),
+                          responsavelPrincipal: false,
+                          podeEditarRegistros: podeEditar,
+                        );
+
                         final novaLista = List<CuidadorModel>.from(_cuidadores)
-                          ..add(
-                            CuidadorModel(
-                              id: DateTime.now().millisecondsSinceEpoch.toString(),
-                              nome: nomeController.text.trim(),
-                              parentesco: parentescoController.text.trim(),
-                              telefone: telefoneController.text.trim().isEmpty
-                                  ? "Não informado"
-                                  : telefoneController.text.trim(),
-                              email: emailController.text.trim().isEmpty
-                                  ? "Não informado"
-                                  : emailController.text.trim(),
-                              responsavelPrincipal: false,
-                              podeEditarRegistros: podeEditar,
-                            ),
-                          );
+                          ..add(novoCuidador);
 
                         setState(() {
                           _cuidadores = novaLista;
                         });
 
                         widget.aoAtualizarCuidadores?.call(novaLista);
+                        _sincronizarCuidadorSilencioso(novoCuidador);
                         Navigator.pop(modalContext);
                       },
                       child: Text(
@@ -213,7 +232,11 @@ class _CuidadoresPageState extends State<CuidadoresPage> {
           Padding(
             padding: EdgeInsets.only(right: 4.w),
             child: IconButton(
-              icon: Icon(Icons.person_add_alt_1_outlined, size: 23.sp, color: Colors.black),
+              icon: Icon(
+                Icons.person_add_alt_1_outlined,
+                size: 23.sp,
+                color: Colors.black,
+              ),
               onPressed: _abrirModalNovoCuidador,
             ),
           ),
@@ -234,7 +257,8 @@ class _CuidadoresPageState extends State<CuidadoresPage> {
                     LinhaInfoPerfil(
                       icone: Icons.people_outline,
                       rotulo: "Nenhum cuidador",
-                      valor: "Adicione um cuidador para compartilhar o acompanhamento",
+                      valor:
+                          "Adicione um cuidador para compartilhar o acompanhamento",
                     ),
                   ],
                 )

@@ -6,17 +6,23 @@ import 'package:projeto_atual/app/core/theme/app_colors.dart';
 import 'package:projeto_atual/app/core/theme/app_typography.dart';
 import 'package:projeto_atual/app/data/models/marco_model.dart';
 import 'package:projeto_atual/app/data/providers/marcos_data.dart';
+import 'package:projeto_atual/app/data/services/babies_api_service.dart';
 import 'package:projeto_atual/app/routes/routes_names.dart';
 import 'package:projeto_atual/app/widgets/status_icon_widget.dart';
 
 class Marcos extends StatefulWidget {
-  const Marcos({super.key});
+  final String? babyId;
+
+  const Marcos({super.key, this.babyId});
 
   @override
   State<Marcos> createState() => _MarcosState();
 }
 
 class _MarcosState extends State<Marcos> {
+  final BabiesApiService _apiService = BabiesApiService();
+  late List<MarcoModel> _marcosLista;
+
   // Lista de filtros de faixa etária
   final List<String> _filtros = [
     "Todos",
@@ -27,6 +33,54 @@ class _MarcosState extends State<Marcos> {
   ];
 
   int _filtroSelecionado = 1; // "4-6 meses" selecionado por padrão como na foto
+
+  @override
+  void initState() {
+    super.initState();
+    _marcosLista = List<MarcoModel>.from(marcosData);
+    _carregarMarcosDaApi();
+  }
+
+  Future<void> _carregarMarcosDaApi() async {
+    try {
+      String? idAlvo = widget.babyId;
+
+      if (idAlvo == null || idAlvo.isEmpty) {
+        final bebes = await _apiService.listarBebes();
+        if (bebes is List && bebes.isNotEmpty && bebes.first is Map) {
+          final primeiroBebe = Map<String, dynamic>.from(bebes.first as Map);
+          idAlvo = primeiroBebe['id']?.toString();
+        }
+      }
+
+      final resposta = await _apiService.listarMarcos(babyId: idAlvo);
+      if (resposta is! List || !mounted) return;
+
+      final itensApi = resposta
+          .whereType()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+
+      if (itensApi.isEmpty) return;
+
+      setState(() {
+        final atualizados = <MarcoModel>[];
+        for (var i = 0; i < _marcosLista.length; i++) {
+          final local = _marcosLista[i];
+          if (i < itensApi.length) {
+            atualizados.add(
+              MarcoModel.fromApiJson(itensApi[i], fallback: local),
+            );
+          } else {
+            atualizados.add(local);
+          }
+        }
+        _marcosLista = atualizados;
+      });
+    } catch (_) {
+      // Se a API falhar ou estiver offline, mantém os marcos locais intactos.
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -128,19 +182,19 @@ class _MarcosState extends State<Marcos> {
                 child: ListView.separated(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
-                  itemCount: marcosData.length,
+                  itemCount: _marcosLista.length,
                   separatorBuilder: (context, index) => const Divider(
                     height: 1,
                     color: Color(0xFFE2E2E2),
                   ),
                   itemBuilder: (context, index) {
-                    final item = marcosData[index];
+                    final item = _marcosLista[index];
                     final isAlert = item.status == TimelineStatus.sync;
 
                     return Container(
                       decoration: BoxDecoration(
                         color: isAlert ? const Color(0xFFFFF0F0) : Colors.transparent,
-                        borderRadius: _getBorderRadius(index, marcosData.length),
+                        borderRadius: _getBorderRadius(index, _marcosLista.length),
                       ),
                       child: ListTile(
                         contentPadding: EdgeInsets.symmetric(

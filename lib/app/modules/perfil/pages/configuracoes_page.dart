@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:projeto_atual/app/core/theme/app_colors.dart';
+import 'package:projeto_atual/app/data/services/babies_api_service.dart';
+import 'package:projeto_atual/app/modules/perfil/pages/configuracoes/alterar_senha_page.dart';
+import 'package:projeto_atual/app/modules/perfil/pages/configuracoes/central_ajuda_page.dart';
+import 'package:projeto_atual/app/modules/perfil/pages/configuracoes/idioma_page.dart';
+import 'package:projeto_atual/app/modules/perfil/pages/configuracoes/privacidade_page.dart';
 import 'package:responsive_sizer/responsive_sizer.dart';
 
 class ConfiguracoesPage extends StatefulWidget {
@@ -11,8 +16,29 @@ class ConfiguracoesPage extends StatefulWidget {
 }
 
 class _ConfiguracoesPageState extends State<ConfiguracoesPage> {
+  final BabiesApiService _apiService = BabiesApiService();
   bool _lembretesVacina = true;
   bool _backupAutomatico = false;
+
+  Future<void> _sincronizarPreferenciaSilenciosa() async {
+    try {
+      await _apiService.listarBebes();
+      // Caso exista endpoint de preferências no backend futuramente, pode ser plugado aqui.
+      // Mantém o estado local intacto se não houver rota ou se der erro.
+    } catch (_) {
+      // Fallback silencioso: as preferências locais continuam funcionando normalmente.
+    }
+  }
+
+  void _alternarLembretesVacina(bool value) {
+    setState(() => _lembretesVacina = value);
+    _sincronizarPreferenciaSilenciosa();
+  }
+
+  void _alternarBackupAutomatico(bool value) {
+    setState(() => _backupAutomatico = value);
+    _sincronizarPreferenciaSilenciosa();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -51,7 +77,7 @@ class _ConfiguracoesPageState extends State<ConfiguracoesPage> {
                 title: "Lembretes de vacinas e consultas",
                 subtitle: "Alertas antecipados no calendário",
                 value: _lembretesVacina,
-                onChanged: (value) => setState(() => _lembretesVacina = value),
+                onChanged: _alternarLembretesVacina,
               ),
               const Divider(height: 1, color: Color(0xFFE2E2E2)),
               _buildSwitchTile(
@@ -59,14 +85,17 @@ class _ConfiguracoesPageState extends State<ConfiguracoesPage> {
                 title: "Backup automático",
                 subtitle: "Salvar registros e marcos na nuvem",
                 value: _backupAutomatico,
-                onChanged: (value) => setState(() => _backupAutomatico = value),
+                onChanged: _alternarBackupAutomatico,
               ),
               const Divider(height: 1, color: Color(0xFFE2E2E2)),
               _buildNavigationTile(
                 icon: Icons.language_outlined,
                 title: "Idioma",
                 trailingText: "Português (BR)",
-                onTap: () {},
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const IdiomaPage()),
+                ),
               ),
             ]),
             SizedBox(height: 3.h),
@@ -76,19 +105,28 @@ class _ConfiguracoesPageState extends State<ConfiguracoesPage> {
               _buildNavigationTile(
                 icon: Icons.lock_outline,
                 title: "Alterar senha",
-                onTap: () {},
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const AlterarSenhaPage()),
+                ),
               ),
               const Divider(height: 1, color: Color(0xFFE2E2E2)),
               _buildNavigationTile(
                 icon: Icons.shield_outlined,
                 title: "Privacidade e compartilhamento",
-                onTap: () {},
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const PrivacidadePage()),
+                ),
               ),
               const Divider(height: 1, color: Color(0xFFE2E2E2)),
               _buildNavigationTile(
                 icon: Icons.help_outline,
                 title: "Central de ajuda",
-                onTap: () {},
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const CentralAjudaPage()),
+                ),
               ),
             ]),
             SizedBox(height: 4.h),

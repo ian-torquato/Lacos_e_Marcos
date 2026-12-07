@@ -3,19 +3,68 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:projeto_atual/app/core/theme/app_colors.dart';
 import 'package:projeto_atual/app/core/theme/app_typography.dart';
 import 'package:projeto_atual/app/data/models/perfil_crianca_model.dart';
+import 'package:projeto_atual/app/data/services/babies_api_service.dart';
 import 'package:projeto_atual/app/widgets/cartao_secao_perfil.dart';
 import 'package:responsive_sizer/responsive_sizer.dart';
 
-class InformacoesCriancaPage extends StatelessWidget {
+class InformacoesCriancaPage extends StatefulWidget {
   final PerfilCriancaModel crianca;
+  final String? babyId;
 
   const InformacoesCriancaPage({
     super.key,
     required this.crianca,
+    this.babyId,
   });
 
   @override
+  State<InformacoesCriancaPage> createState() => _InformacoesCriancaPageState();
+}
+
+class _InformacoesCriancaPageState extends State<InformacoesCriancaPage> {
+  final BabiesApiService _apiService = BabiesApiService();
+  late PerfilCriancaModel _criancaAtual;
+
+  @override
+  void initState() {
+    super.initState();
+    _criancaAtual = widget.crianca;
+    _carregarDadosDaApi();
+  }
+
+  Future<void> _carregarDadosDaApi() async {
+    try {
+      Map<String, dynamic>? jsonBebe;
+
+      if (widget.babyId != null && widget.babyId!.isNotEmpty) {
+        final resposta = await _apiService.buscarBebePorId(widget.babyId!);
+        if (resposta is Map<String, dynamic>) {
+          jsonBebe = resposta;
+        }
+      } else {
+        final lista = await _apiService.listarBebes();
+        if (lista is List && lista.isNotEmpty && lista.first is Map) {
+          jsonBebe = Map<String, dynamic>.from(lista.first as Map);
+        }
+      }
+
+      if (!mounted || jsonBebe == null) return;
+
+      setState(() {
+        _criancaAtual = PerfilCriancaModel.fromApiJson(
+          jsonBebe!,
+          fallback: _criancaAtual,
+        );
+      });
+    } catch (_) {
+      // Se a API estiver desligada ou falhar, mantém os dados locais intactos.
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final crianca = _criancaAtual;
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -57,13 +106,23 @@ class InformacoesCriancaPage extends StatelessWidget {
                   LinhaInfoPerfil(
                     icone: Icons.cake_outlined,
                     rotulo: "Data de nascimento",
-                    valor: "${crianca.dataNascimento} (${crianca.idadeTexto})",
+                    valor: crianca.idadeTexto.isNotEmpty
+                        ? "${crianca.dataNascimento} (${crianca.idadeTexto})"
+                        : crianca.dataNascimento,
                   ),
                   const Divider(height: 1, color: Color(0xFFE2E2E2)),
                   LinhaInfoPerfil(
                     icone: Icons.credit_card_outlined,
                     rotulo: "CPF",
                     valor: crianca.cpf,
+                  ),
+                  const Divider(height: 1, color: Color(0xFFE2E2E2)),
+                  LinhaInfoPerfil(
+                    icone: Icons.health_and_safety_outlined,
+                    rotulo: "Cartão Nacional de Saúde (CNS)",
+                    valor: (crianca.cns != null && crianca.cns!.isNotEmpty)
+                        ? crianca.cns!
+                        : "Não informado",
                   ),
                 ],
               ),

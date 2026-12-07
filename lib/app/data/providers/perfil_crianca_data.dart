@@ -8,6 +8,7 @@ class PerfilCriancaData {
     dataNascimento: "10/10/2023",
     idadeTexto: "6 meses e 12 dias",
     cpf: "123.456.789-00",
+    cns: '700 0000 0000 0000',
     possuiPlanoSaude: true,
     nomePlanoSaude: "Unimed Fortaleza - Plano Infantil",
     numeroCarteirinha: "0 045 891234567 0",
