@@ -9,4 +9,7 @@ abstract class RoutesName {
   static const String forgotPass = '/forgot-password';
   static const String homepage = '/home';
   static const String dashboard = '/dashboard';
+
+  /// Tela de teste da integração com a API (login de exemplo + GET /babies).
+  static const String apiConsulta = '/api-consulta';
 }

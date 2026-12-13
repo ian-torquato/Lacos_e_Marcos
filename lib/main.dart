@@ -23,6 +23,14 @@ void main() async {
   runApp(const MyApp());
 }
 
+/// Rota em que o app abre. Padrão: splash.
+/// Para abrir direto na tela de teste da API:
+///   flutter run --dart-define=ROTA_INICIAL=/api-consulta
+const String rotaInicial = String.fromEnvironment(
+  'ROTA_INICIAL',
+  defaultValue: RoutesName.splash,
+);
+
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
@@ -45,7 +53,12 @@ class MyApp extends StatelessWidget {
             Locale('pt', 'BR'),
           ],
           
-          initialRoute: RoutesName.splash,
+          initialRoute: rotaInicial,
+          // Abre só a rota inicial. Sem isto, '/api-consulta' empilharia a
+          // splash por baixo, e o timer dela trocaria a tela pelo onboarding.
+          onGenerateInitialRoutes: (rota) => [
+            AppRoutes.onGenerateRoute(RouteSettings(name: rota)),
+          ],
           onGenerateRoute: AppRoutes.onGenerateRoute,
         );
       },

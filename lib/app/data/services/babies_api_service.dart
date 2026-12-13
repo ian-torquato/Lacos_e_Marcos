@@ -1,46 +1,32 @@
-import 'dart:convert';
-import 'package:http/http.dart' as http;
+import 'package:projeto_atual/app/data/services/api_client.dart';
 
+/// Rotas de bebês e marcos. Usa o [ApiClient], que já coloca o `/api/v1`
+/// e o token do login. Sem login, as chamadas falham com 401 ([ApiException]).
 class BabiesApiService {
-  static const String baseUrl = 'http://127.0.0.1:8000';
+  final ApiClient _api = ApiClient.instance;
 
-  listarBebes() async {
-    final response = await http.get(Uri.parse('$baseUrl/babies'));
-    if (response.statusCode == 200) {
-      return jsonDecode(response.body);
-    }
-    throw Exception('Falha ao carregar bebês (${response.statusCode})');
+  /// `GET /babies`: bebês que o usuário logado acompanha.
+  Future<dynamic> listarBebes() => _api.get('/babies');
+
+  /// `GET /babies/{id}`: dados completos do bebê.
+  Future<dynamic> buscarBebePorId(String id) => _api.get('/babies/$id');
+
+  /// `GET /babies/{id}/home`: bebê + progresso + próximos marcos, em uma chamada.
+  Future<dynamic> buscarHome(String id) => _api.get('/babies/$id/home');
+
+  /// Com [babyId]: timeline do bebê (`GET /babies/{id}/milestones`).
+  /// Sem: catálogo de marcos (`GET /milestones`).
+  Future<dynamic> listarMarcos({String? babyId}) {
+    final rota = (babyId != null && babyId.isNotEmpty)
+        ? '/babies/$babyId/milestones'
+        : '/milestones';
+    return _api.get(rota);
   }
 
-  buscarBebePorId(String id) async {
-    final response = await http.get(Uri.parse('$baseUrl/babies/$id'));
-    if (response.statusCode == 200) {
-      return jsonDecode(response.body);
-    }
-    throw Exception('Falha ao carregar bebê (${response.statusCode})');
-  }
-  listarMarcos({String? babyId}) async {
-    final endpoint = (babyId != null && babyId.isNotEmpty)
-        ? '$baseUrl/babies/$babyId/milestones'
-        : '$baseUrl/milestones';
-    final response = await http.get(Uri.parse(endpoint));
-    if (response.statusCode == 200) {
-      return jsonDecode(response.body);
-    }
-    throw Exception('Falha ao carregar marcos (${response.statusCode})');
-  }
-  registrarMarco({
+  /// `POST /babies/{id}/milestones`. Corpo: `{milestone_id, status, achieved_on?, notes?}`.
+  Future<dynamic> registrarMarco({
     required String babyId,
     required Map<String, dynamic> dados,
-  }) async {
-    final response = await http.post(
-      Uri.parse('$baseUrl/babies/$babyId/milestones'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode(dados),
-    );
-    if (response.statusCode == 200 || response.statusCode == 201) {
-      return jsonDecode(response.body);
-    }
-    throw Exception('Falha ao registrar marco (${response.statusCode})');
-  }
+  }) =>
+      _api.post('/babies/$babyId/milestones', dados);
 }

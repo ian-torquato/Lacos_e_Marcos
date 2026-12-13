@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:page_transition/page_transition.dart';
+import 'package:projeto_atual/app/modules/api_consulta/pages/api_consulta_page.dart';
 import 'package:projeto_atual/app/modules/auth/pages/forgot_pass_page.dart';
 import 'package:projeto_atual/app/modules/auth/pages/login_page.dart';
 import 'package:projeto_atual/app/modules/auth/pages/login_signup_page.dart';
@@ -74,6 +75,13 @@ abstract class AppRoutes {
         return PageTransition(
           type: PageTransitionType.fade,
           child: const Homepage(),
+          settings: settings,
+        );
+
+      case RoutesName.apiConsulta:
+        return PageTransition(
+          type: PageTransitionType.fade,
+          child: const ApiConsultaPage(),
           settings: settings,
         );
 
